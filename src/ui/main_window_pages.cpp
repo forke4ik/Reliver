@@ -1106,6 +1106,14 @@ void MainWindow::syncUiFromSettings() {
                 row.trackBtns[t]->blockSignals(true);
                 row.trackBtns[t]->setChecked((cfg.trackMask & (1u << t)) != 0);
                 row.trackBtns[t]->blockSignals(false);
+                if (t > 0) {
+                    const bool dim = !settings_.multiTrackAudio;
+                    if (row.trackBtns[t]->property("dimmed").toBool() != dim) {
+                        row.trackBtns[t]->setProperty("dimmed", dim);
+                        row.trackBtns[t]->style()->unpolish(row.trackBtns[t]);
+                        row.trackBtns[t]->style()->polish(row.trackBtns[t]);
+                    }
+                }
             }
         }
     };
@@ -1134,6 +1142,8 @@ void MainWindow::syncUiFromSettings() {
         audioCustomMonoCheck_->blockSignals(true);
         audioCustomMonoCheck_->setChecked(settings_.customAudio.mono);
         audioCustomMonoCheck_->blockSignals(false);
+        audioCustomMonoCheck_->setVisible(!settings_.customAudio.deviceId.empty() &&
+                                          settings_.customAudio.deviceId != "none");
     }
 
     if (audioClipGuardCheck_) {

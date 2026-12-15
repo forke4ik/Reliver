@@ -1210,15 +1210,19 @@ QWidget* MainWindow::buildPageCapture() {
     aLay->setSpacing(9);
 
     auto* aHead = new QHBoxLayout();
+    aHead->setSpacing(8);
     aHead->addWidget(makeSectionTitle("Аудиоканалы", aCard));
     aHead->addStretch();
 
-    auto* routeToggleBtn = new QPushButton("Маршрутизация дорожек", aCard);
-    routeToggleBtn->setObjectName("GhostLinkBtn");
-    routeToggleBtn->setCheckable(true);
-    routeToggleBtn->setCursor(Qt::PointingHandCursor);
-    routeToggleBtn->setToolTip("Показать или скрыть распределение звука по отдельным дорожкам MP4 (1–4)");
-    aHead->addWidget(routeToggleBtn);
+    auto* mtHeadLbl = new QLabel("Дорожки MP4", aCard);
+    mtHeadLbl->setObjectName("MutedText");
+    mtHeadLbl->setStyleSheet("font-size: 11px; color: #858D9B;");
+    mtHeadLbl->setToolTip("Сохранять раздельные аудиодорожки (1–4) внутри файла MP4 для монтажа");
+    aHead->addWidget(mtHeadLbl);
+
+    audioMultiTrackToggle_ = new ToggleSwitch(true, aCard);
+    audioMultiTrackToggle_->setToolTip("Включить или выключить многодорожечную запись MP4 (дорожки 1–4)");
+    aHead->addWidget(audioMultiTrackToggle_);
     aLay->addLayout(aHead);
 
     auto getChannelPtr = [this](int c) -> AudioChannelConfig* {
@@ -1227,6 +1231,22 @@ QWidget* MainWindow::buildPageCapture() {
             case 1: return &settings_.micAudio;
             case 2: return &settings_.chatAudio;
             default: return &settings_.customAudio;
+        }
+    };
+
+    auto refreshTrackChipStyles = [this] {
+        const bool multi = settings_.multiTrackAudio;
+        for (int c = 0; c < 4; ++c) {
+            for (int t = 1; t < 4; ++t) {
+                if (QPushButton* tb = mixer_[c].trackBtns[t]) {
+                    const bool dim = !multi;
+                    if (tb->property("dimmed").toBool() != dim) {
+                        tb->setProperty("dimmed", dim);
+                        tb->style()->unpolish(tb);
+                        tb->style()->polish(tb);
+                    }
+                }
+            }
         }
     };
 
@@ -1294,14 +1314,67 @@ QWidget* MainWindow::buildPageCapture() {
 
         rLay->addLayout(topRow);
 
+        auto* meterTrackRow = new QHBoxLayout();
+        meterTrackRow->setContentsMargins(0, 0, 0, 0);
+        meterTrackRow->setSpacing(10);
+
         mixer_[c].meter = new AudioMeterBar(rowBox);
-        rLay->addWidget(mixer_[c].meter);
+        meterTrackRow->addWidget(mixer_[c].meter, 1, Qt::AlignVCenter);
+
+        auto* trkLbl = new QLabel("Дор.", rowBox);
+        trkLbl->setStyleSheet("font-size: 10px; color: #646C7B; background: transparent; border: none;");
+        trkLbl->setToolTip("На какие аудиодорожки MP4 (1–4) записывать этот канал");
+        meterTrackRow->addWidget(trkLbl, 0, Qt::AlignVCenter);
+
+        auto* segBox = new QFrame(rowBox);
+        segBox->setObjectName("TrackSegmentBox");
+        auto* segLay = new QHBoxLayout(segBox);
+        segLay->setContentsMargins(2, 2, 2, 2);
+        segLay->setSpacing(2);
+
+        for (int t = 0; t < 4; ++t) {
+            auto* tb = new QPushButton(QString::number(t + 1), segBox);
+            tb->setObjectName("TrackChip");
+            tb->setCheckable(true);
+            tb->setCursor(Qt::PointingHandCursor);
+            tb->setToolTip(t == 0 ? "Дорожка 1 (основной микс)" : QString("Дорожка %1 (раздельная в MP4)").arg(t + 1));
+            mixer_[c].trackBtns[t] = tb;
+            segLay->addWidget(tb);
+
+            connect(tb, &QPushButton::toggled, this, [this, c, getChannelPtr, refreshTrackChipStyles] {
+                uint8_t mask = 0;
+                for (int k = 0; k < 4; ++k) {
+                    if (mixer_[c].trackBtns[k]->isChecked()) mask |= static_cast<uint8_t>(1u << k);
+                }
+                getChannelPtr(c)->trackMask = mask;
+                if ((mask & 0x0E) != 0 && !settings_.multiTrackAudio) {
+                    settings_.multiTrackAudio = true;
+                    if (audioMultiTrackToggle_) {
+                        audioMultiTrackToggle_->blockSignals(true);
+                        audioMultiTrackToggle_->setChecked(true);
+                        audioMultiTrackToggle_->blockSignals(false);
+                    }
+                    refreshTrackChipStyles();
+                }
+                engine_.updateLiveSettings(settings_);
+                saveSettingsFile();
+            });
+        }
+        meterTrackRow->addWidget(segBox, 0, Qt::AlignVCenter);
+        rLay->addLayout(meterTrackRow);
 
         mixer_[c].statusLabel = new QLabel(rowBox);
         mixer_[c].statusLabel->setWordWrap(true);
         mixer_[c].statusLabel->setStyleSheet("color: #7E8694; font-size: 11px;");
         mixer_[c].statusLabel->setVisible(false);
         rLay->addWidget(mixer_[c].statusLabel);
+
+        if (c == 3) {
+            audioCustomMonoCheck_ = new QCheckBox("Сводить доп. источник в моно (L+R)", rowBox);
+            audioCustomMonoCheck_->setStyleSheet("font-size: 11px; color: #8A92A0;");
+            audioCustomMonoCheck_->setVisible(false);
+            rLay->addWidget(audioCustomMonoCheck_);
+        }
 
         aLay->addWidget(rowBox);
 
@@ -1320,6 +1393,9 @@ QWidget* MainWindow::buildPageCapture() {
                 return;
             }
             getChannelPtr(c)->deviceId = sel.toStdString();
+            if (c == 3 && audioCustomMonoCheck_) {
+                audioCustomMonoCheck_->setVisible(!sel.isEmpty() && sel != "none");
+            }
             engine_.updateLiveSettings(settings_);
             saveSettingsFile();
         });
@@ -1340,79 +1416,24 @@ QWidget* MainWindow::buildPageCapture() {
         });
     }
 
-    // Скрываемая секция маршрутизации аудиодорожек MP4 (по умолчанию свёрнута, чтобы не перегружать экран)
-    audioTrackDrawer_ = new QFrame(aCard);
-    audioTrackDrawer_->setObjectName("SubCard");
-    audioTrackDrawer_->setVisible(false);
-    auto* drLay = new QVBoxLayout(audioTrackDrawer_);
-    drLay->setContentsMargins(12, 10, 12, 10);
-    drLay->setSpacing(8);
-
-    auto* mtRow = new QHBoxLayout();
-    auto* mtLbl = new QLabel("Сохранять раздельные аудиодорожки (1–4) в MP4", audioTrackDrawer_);
-    mtLbl->setStyleSheet("font-size: 12px; color: #DCE0E8;");
-    mtRow->addWidget(mtLbl, 1);
-    audioMultiTrackToggle_ = new ToggleSwitch(false, audioTrackDrawer_);
-    mtRow->addWidget(audioMultiTrackToggle_);
-    drLay->addLayout(mtRow);
-
-    auto* matrixGrid = new QGridLayout();
-    matrixGrid->setHorizontalSpacing(6);
-    matrixGrid->setVerticalSpacing(5);
-    for (int c = 0; c < 4; ++c) {
-        auto* cl = new QLabel(chNames[c], audioTrackDrawer_);
-        cl->setObjectName("MutedText");
-        matrixGrid->addWidget(cl, c, 0);
-        for (int t = 0; t < 4; ++t) {
-            auto* tb = new QPushButton(QString::number(t + 1), audioTrackDrawer_);
-            tb->setObjectName("TrackBtn");
-            tb->setCheckable(true);
-            tb->setCursor(Qt::PointingHandCursor);
-            tb->setToolTip(QString("Дорожка %1").arg(t + 1));
-            mixer_[c].trackBtns[t] = tb;
-            matrixGrid->addWidget(tb, c, t + 1);
-
-            connect(tb, &QPushButton::toggled, this, [this, c, getChannelPtr] {
-                uint8_t mask = 0;
-                for (int k = 0; k < 4; ++k) {
-                    if (mixer_[c].trackBtns[k]->isChecked()) mask |= static_cast<uint8_t>(1u << k);
-                }
-                getChannelPtr(c)->trackMask = mask;
-                if ((mask & 0x0E) != 0 && !settings_.multiTrackAudio) {
-                    settings_.multiTrackAudio = true;
-                    if (audioMultiTrackToggle_) {
-                        audioMultiTrackToggle_->blockSignals(true);
-                        audioMultiTrackToggle_->setChecked(true);
-                        audioMultiTrackToggle_->blockSignals(false);
-                    }
-                }
-                engine_.updateLiveSettings(settings_);
-                saveSettingsFile();
-            });
-        }
-    }
-    matrixGrid->setColumnStretch(0, 1);
-    drLay->addLayout(matrixGrid);
-
-    audioCustomMonoCheck_ = new QCheckBox("Сводить доп. источник в моно (L+R)", audioTrackDrawer_);
-    drLay->addWidget(audioCustomMonoCheck_);
+    audioTrackDrawer_ = nullptr;
     audioMicMonoCheck_ = nullptr;
-
-    aLay->addWidget(audioTrackDrawer_);
     aLay->addStretch();
 
-    connect(routeToggleBtn, &QPushButton::toggled, this, [this](bool open) {
-        if (audioTrackDrawer_) audioTrackDrawer_->setVisible(open);
-    });
-    connect(audioMultiTrackToggle_, &ToggleSwitch::toggled, this, [this](bool on) {
+    connect(audioMultiTrackToggle_, &ToggleSwitch::toggled, this, [this, refreshTrackChipStyles](bool on) {
         settings_.multiTrackAudio = on;
-        saveSettingsFile();
-    });
-    connect(audioCustomMonoCheck_, &QCheckBox::toggled, this, [this](bool on) {
-        settings_.customAudio.mono = on;
+        refreshTrackChipStyles();
         engine_.updateLiveSettings(settings_);
         saveSettingsFile();
+        showStatusToast(on ? "Раздельные аудиодорожки MP4 (1–4) включены" : "Все каналы записываются в 1 общую дорожку");
     });
+    if (audioCustomMonoCheck_) {
+        connect(audioCustomMonoCheck_, &QCheckBox::toggled, this, [this](bool on) {
+            settings_.customAudio.mono = on;
+            engine_.updateLiveSettings(settings_);
+            saveSettingsFile();
+        });
+    }
 
     bodyCols->addWidget(aCard, 60);
 

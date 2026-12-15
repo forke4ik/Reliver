@@ -202,6 +202,44 @@ QPushButton#TrackBtn:checked {
     color: #F3F4F6;
 }
 
+QFrame#TrackSegmentBox {
+    background-color: #0D0F13;
+    border: 1px solid rgba(255, 255, 255, 16);
+    border-radius: 6px;
+}
+
+QPushButton#TrackChip {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: #646C7B;
+    font-weight: 600;
+    font-size: 11px;
+    min-width: 21px;
+    max-width: 21px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0px;
+}
+QPushButton#TrackChip:hover {
+    background-color: rgba(255, 255, 255, 10);
+    color: #E5E7EB;
+}
+QPushButton#TrackChip:checked {
+    background-color: #242C3B;
+    border-color: rgba(75, 139, 245, 155);
+    color: #F3F4F6;
+}
+QPushButton#TrackChip[dimmed="true"] {
+    color: #3D434F;
+    background-color: transparent;
+    border-color: transparent;
+}
+QPushButton#TrackChip[dimmed="true"]:hover {
+    background-color: rgba(255, 255, 255, 8);
+    color: #9CA3AF;
+}
+
 QPushButton#ChoicePill {
     background-color: #111318;
     border: 1px solid rgba(255, 255, 255, 16);
