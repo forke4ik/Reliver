@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+out/
+vcpkg_installed/
+.vs/
+*.user
+*.pdb
+*.obj
+*.ilk
+*.exp
+
+# Generated installers and runtime binaries in repo root
+ReliverSetup.exe
+ReliverPayload.zip
+unins000.exe
+reliver_settings.json
+
+# Logs and temporary files
+*.log
+build_log.txt
+*.tmp

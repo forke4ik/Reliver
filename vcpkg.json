@@ -1,0 +1,11 @@
+{
+  "name": "reliver",
+  "version": "0.1.0",
+  "dependencies": [
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": ["avcodec", "avformat", "swscale", "swresample", "amf", "nvcodec"]
+    }
+  ]
+}
