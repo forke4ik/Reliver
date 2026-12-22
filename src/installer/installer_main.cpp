@@ -131,9 +131,9 @@ void registerUninstaller(const fs::path& installDir) {
                         0, nullptr, 0, KEY_SET_VALUE, nullptr, &hKey, nullptr) != ERROR_SUCCESS) {
         return;
     }
-    const std::wstring displayName = L"Reliver — Instant Replay & Screen Recorder";
+    const std::wstring displayName = L"Reliver";
     const std::wstring publisher = L"Reliver";
-    const std::wstring version = L"1.0.0";
+    const std::wstring version = L"1.2.0";
     const std::wstring iconPath = (installDir / L"reliver.exe").wstring();
     const std::wstring installLoc = installDir.wstring();
     const std::wstring uninsExe = (installDir / L"unins000.exe").wstring();
@@ -343,6 +343,27 @@ bool performInstallation(const fs::path& installDir, bool makeDesktopLnk, bool m
     setStatus(L"Регистрация приложения и счётчика FPS...", 95);
     registerUninstaller(installDir);
     grantEtwPerformanceLogAccess();
+    {
+        HKEY hMui = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                          L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache", 0,
+                          KEY_READ | KEY_SET_VALUE, &hMui) == ERROR_SUCCESS) {
+            std::vector<std::wstring> del;
+            DWORD idx = 0;
+            wchar_t nb[512]{};
+            while (true) {
+                DWORD nlen = 512;
+                if (RegEnumValueW(hMui, idx++, nb, &nlen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+                std::wstring low(nb, nlen);
+                for (wchar_t& c : low) c = static_cast<wchar_t>(towlower(c));
+                if (low.find(L"reliver.exe") != std::wstring::npos || low.find(L"reliversetup.exe") != std::wstring::npos) {
+                    del.emplace_back(nb, nlen);
+                }
+            }
+            for (const auto& k : del) RegDeleteValueW(hMui, k.c_str());
+            RegCloseKey(hMui);
+        }
+    }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 
     g_installedExePath = targetExe.wstring();

@@ -48,10 +48,10 @@ struct AppSettings {
     // 3. Звук (4 независимых источника с матрицей маршрутизации по дорожкам 1..4)
     bool multiTrackAudio = true;       // разделять ли дорожки в MP4 (1..4)
     int audioBitrateKbps = 192;        // 128 | 192 | 320
-    AudioChannelConfig sysAudio{"default", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x03, false, -1.0f, 60};          // Дорожки 1, 2
-    AudioChannelConfig micAudio{"default", 1.0f, false, true, false, -32.0f, -26.0f, 25, 200, 150, 0x05, true, -1.5f, 60};            // Моно=ВКЛ, Антиклиппинг=ВКЛ, Дорожки 1, 3
-    AudioChannelConfig chatAudio{"app:Discord.exe", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x09, false, -1.0f, 60}; // Discord, Дорожки 1, 4
-    AudioChannelConfig customAudio{"none", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x08, false, -1.0f, 60};          // 4-й кастомный источник (Дорожка 4)
+    AudioChannelConfig sysAudio{"default", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x01, false, -1.0f, 60};          // Дорожка 1: Игра / Система
+    AudioChannelConfig micAudio{"default", 1.0f, false, true, false, -32.0f, -26.0f, 25, 200, 150, 0x02, true, -1.5f, 60};            // Дорожка 2: Микрофон (Моно=ВКЛ, Антиклиппинг=ВКЛ)
+    AudioChannelConfig chatAudio{"app:Discord.exe", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x04, false, -1.0f, 60}; // Дорожка 3: Discord / Связь
+    AudioChannelConfig customAudio{"none", 1.0f, false, false, false, -32.0f, -26.0f, 25, 200, 150, 0x08, false, -1.0f, 60};          // Дорожка 4: Доп. источник
 
     // 4. Горячие клавиши (Qt QKeySequence строка)
     std::string hkSaveReplay = "Alt+F10";
@@ -65,6 +65,7 @@ struct AppSettings {
     // 5. Общие настройки
     bool autostartWithWindows = false; // автозапуск при старте Windows (HKCU\...\Run)
     std::string language = "auto";     // язык интерфейса: auto / ru / en / uk / de / es / zh
+    bool onboardingCompleted = false;  // пройден ли мастер быстрой настройки при первом запуске
     bool minimizeToTray = true;
     bool startMinimized = false;
     bool soundNotifications = true;

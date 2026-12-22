@@ -1,6 +1,7 @@
 #include "ui/main_window.h"
 #include "ui/i18n.h"
 #include "ui/icons.h"
+#include "ui/onboarding_wizard.h"
 #include "ui/theme.h"
 
 #ifndef NOMINMAX
@@ -243,7 +244,7 @@ QFrame#SubCard {
 }
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("Reliver — Мгновенный повтор");
+    setWindowTitle("Reliver");
     setWindowIcon(makeReliverAppIcon());
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_TranslucentBackground, true);
@@ -450,6 +451,28 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         QDir::toNativeSeparators(QDir(userProfile.isEmpty() ? "." : userProfile).filePath("Videos/reliver"))
             .toStdString();
     loadSettingsFile();
+
+    // При самом первом запуске (когда конфиг ещё не создавался) показываем окно быстрой настройки
+    if (!settings_.onboardingCompleted && qEnvironmentVariable("RELIVER_UI_SNAPSHOT").isEmpty()) {
+        OnboardingWizard wiz(settings_, nullptr);
+        wiz.exec();
+        i18n::setLanguage(settings_.language);
+        saveSettingsFile();
+        // Применяем автозапуск Windows, если пользователь включил его в мастере
+        if (settings_.autostartWithWindows) {
+            HKEY hRun = nullptr;
+            if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, nullptr, 0,
+                                KEY_SET_VALUE, nullptr, &hRun, nullptr) == ERROR_SUCCESS) {
+                const QString exePath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+                const QString cmd = settings_.startMinimized ? QString("\"%1\" --minimized").arg(exePath)
+                                                             : QString("\"%1\"").arg(exePath);
+                const std::wstring wcmd = cmd.toStdWString();
+                RegSetValueExW(hRun, L"Reliver", 0, REG_SZ, reinterpret_cast<const BYTE*>(wcmd.c_str()),
+                               static_cast<DWORD>((wcmd.size() + 1) * sizeof(wchar_t)));
+                RegCloseKey(hRun);
+            }
+        }
+    }
 
     // Восстанавливаем сохранённый размер главного окна (в пределах текущего экрана)
     if (QScreen* scr = QGuiApplication::primaryScreen()) {

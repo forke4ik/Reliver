@@ -2247,10 +2247,10 @@ void MainWindow::loadSettingsFile() {
     QFile f(QFile::exists(appDataCfg) ? appDataCfg : localCfg);
     if (!f.open(QIODevice::ReadOnly)) {
         // Первый запуск приложения (конфиг ещё не создавался): автоматически подбираем оптимальные параметры
-        // под видеокарту, разрешение монитора и объём оперативной памяти ПК и сразу сохраняем их.
+        // под видеокарту, разрешение монитора и объём оперативной памяти ПК.
         const HardwareProfileSummary hw = applyOptimalHardwareSettings(settings_);
         firstRunAutoSummary_ = hw.summaryText;
-        saveSettingsFile();
+        settings_.onboardingCompleted = false;
         return;
     }
 
@@ -2258,7 +2258,7 @@ void MainWindow::loadSettingsFile() {
     if (o.isEmpty()) {
         const HardwareProfileSummary hw = applyOptimalHardwareSettings(settings_);
         firstRunAutoSummary_ = hw.summaryText;
-        saveSettingsFile();
+        settings_.onboardingCompleted = false;
         return;
     }
 
@@ -2360,6 +2360,7 @@ void MainWindow::loadSettingsFile() {
     settings_.minimizeToTray = o.value("minimizeToTray").toBool(settings_.minimizeToTray);
     settings_.startMinimized = o.value("startMinimized").toBool(settings_.startMinimized);
     settings_.language = o.value("language").toString("auto").toStdString();
+    settings_.onboardingCompleted = o.value("onboardingCompleted").toBool(true);
     i18n::setLanguage(settings_.language);
     // Источник истины для автозапуска — реальное состояние в Windows (реестр Run + StartupApproved).
     // Не включаем автозапуск повторно из JSON, если пользователь отключил его в Windows или Диспетчере задач.
@@ -2444,6 +2445,7 @@ void MainWindow::saveSettingsFile() const {
     o["hkToggleOverlay"] = QString::fromStdString(settings_.hkToggleOverlay);
     o["autostartWithWindows"] = settings_.autostartWithWindows;
     o["language"] = QString::fromStdString(settings_.language);
+    o["onboardingCompleted"] = settings_.onboardingCompleted;
     o["minimizeToTray"] = settings_.minimizeToTray;
     o["startMinimized"] = settings_.startMinimized;
     o["micaBlur"] = settings_.micaBlur;

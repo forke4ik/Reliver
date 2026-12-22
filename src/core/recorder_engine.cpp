@@ -182,7 +182,8 @@ bool RecorderEngine::startReplay(const AppSettings& settings, std::string* error
     const int numTracks = 4;
     audioEncoders_.clear();
     audioTrackStreams_.clear();
-    const char* titles[4] = {"Track 1 - Mix", "Track 2 - Game/System", "Track 3 - Microphone", "Track 4 - Chat/Custom"};
+    const char* titles[4] = {"Track 1 - Game/System", "Track 2 - Microphone", "Track 3 - Discord/Chat",
+                             "Track 4 - Extra"};
     for (int t = 0; t < numTracks; ++t) {
         auto enc = std::make_unique<AudioEncoder>();
         AudioEncoderConfig acfg;
