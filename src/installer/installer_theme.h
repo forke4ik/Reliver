@@ -152,7 +152,7 @@ inline void drawToggleSwitch(Gdiplus::Graphics& g, float x, float y, float scale
     const float w = 40.0f * scale;
     const float h = 22.0f * scale;
     const Gdiplus::RectF r(x, y, w, h);
-    const int alpha = enabled ? 255 : 120;
+    const BYTE alpha = enabled ? 255 : 120;
 
     if (checked) {
         const Gdiplus::Color fill = hovered ? Gdiplus::Color(alpha, 75, 142, 252) : Gdiplus::Color(alpha, 59, 130, 246);
@@ -170,7 +170,8 @@ inline void drawToggleSwitch(Gdiplus::Graphics& g, float x, float y, float scale
     g.FillEllipse(&sh, knobX, knobY + 0.8f * scale, knobD, knobD);
 
     const BYTE c = checked ? 252 : 196;
-    Gdiplus::SolidBrush kb(Gdiplus::Color(alpha, c, c, std::min<int>(255, c + 4)));
+    const BYTE b = static_cast<BYTE>(std::min<int>(255, static_cast<int>(c) + 4));
+    Gdiplus::SolidBrush kb(Gdiplus::Color(alpha, c, c, b));
     g.FillEllipse(&kb, knobX, knobY, knobD, knobD);
 }
 

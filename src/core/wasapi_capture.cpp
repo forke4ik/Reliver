@@ -659,7 +659,11 @@ void WasapiCapture::captureThreadFunc() {
             }
 
             HANDLE hEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            client->SetEventHandle(hEvent);
+            if (!hEvent || FAILED(client->SetEventHandle(hEvent))) {
+                if (hEvent) CloseHandle(hEvent);
+                for (int i = 0; i < 10 && running_.load(); ++i) Sleep(100);
+                continue;
+            }
 
             ComPtr<IAudioCaptureClient> capture;
             if (FAILED(client->GetService(IID_PPV_ARGS(&capture))) || !capture || FAILED(client->Start())) {

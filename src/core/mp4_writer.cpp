@@ -1,4 +1,5 @@
 #include "core/mp4_writer.h"
+#include "core/logger.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -14,10 +15,12 @@ bool saveReplayMp4(const std::string& path, const std::vector<Packet>& packets,
                    const AVCodecParameters* videoParams, int videoTbNum, int videoTbDen,
                    const std::vector<AudioTrackStream>& audioTracks, std::string* error) {
     auto fail = [&](const std::string& m) {
+        logError("mp4", "saveReplayMp4 failed (" + path + "): " + m);
         if (error) *error = m;
         return false;
     };
     if (packets.empty()) return fail("буфер пуст");
+    if (!videoParams) return fail("отсутствуют параметры видеопотока");
 
     AVFormatContext* fmt = nullptr;
     if (avformat_alloc_output_context2(&fmt, nullptr, "mp4", path.c_str()) < 0 || !fmt)
@@ -79,6 +82,11 @@ bool saveReplayMp4(const std::string& path, const std::vector<Packet>& packets,
     std::vector<int64_t> lastStreamDts(fmt->nb_streams, -1);
 
     AVPacket* pkt = av_packet_alloc();
+    if (!pkt) {
+        avio_closep(&fmt->pb);
+        avformat_free_context(fmt);
+        return fail("не удалось выделить AVPacket");
+    }
     bool ok = true;
     for (const auto& p : packets) {
         AVStream* st = nullptr;
@@ -94,7 +102,10 @@ bool saveReplayMp4(const std::string& path, const std::vector<Packet>& packets,
         }
         if (!st) continue;
 
-        av_new_packet(pkt, static_cast<int>(p.size()));
+        if (av_new_packet(pkt, static_cast<int>(p.size())) < 0) {
+            ok = false;
+            break;
+        }
         std::copy(p.data->begin(), p.data->end(), pkt->data);
         pkt->pts = std::max<int64_t>(0, p.pts - baseDts);
         pkt->dts = std::max<int64_t>(0, p.dts - baseDts);

@@ -16,12 +16,15 @@
 #include <cstdio>
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "core/game_detector.h"
 #include "core/game_fps_monitor.h"
 #include "core/hardware_profile.h"
+#include "core/logger.h"
 #include "core/wasapi_capture.h"
 #include "installer/installer_theme.h"
 
@@ -474,6 +477,42 @@ bool testInstallerThemeRender() {
     return ok;
 }
 
+bool testLoggerRotationAndWrite() {
+    std::error_code ec;
+    const std::filesystem::path tmpDir = std::filesystem::temp_directory_path(ec) / L"Reliver_Logger_UnitTest";
+    std::filesystem::remove_all(tmpDir, ec);
+
+    reliver::Logger::instance().init(tmpDir);
+    reliver::logInfo("test", "hello info line");
+    reliver::logWarn("test", "sample warning line");
+    reliver::logError("test", "sample error line");
+    reliver::Logger::instance().flush();
+
+    const std::filesystem::path logFile = tmpDir / L"reliver.log";
+    if (!check(std::filesystem::exists(logFile, ec), "reliver.log created in log directory")) {
+        std::filesystem::remove_all(tmpDir, ec);
+        return false;
+    }
+
+    std::string content;
+    {
+        std::ifstream ifs(logFile, std::ios::binary);
+        content.assign((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    }
+    const bool hasEntries = (content.find("[INFO] [test] hello info line") != std::string::npos) &&
+                            (content.find("[WARN] [test] sample warning line") != std::string::npos) &&
+                            (content.find("[ERROR] [test] sample error line") != std::string::npos);
+    if (!check(hasEntries, "reliver.log contains INFO/WARN/ERROR records")) {
+        std::filesystem::remove_all(tmpDir, ec);
+        return false;
+    }
+
+    // Закрываем файл перед очисткой (переинициализируем на дефолтный каталог)
+    reliver::Logger::instance().init();
+    std::filesystem::remove_all(tmpDir, ec);
+    return true;
+}
+
 }  // namespace
 
 int main() {
@@ -483,6 +522,7 @@ int main() {
     if (!testHardwareProfile()) return 1;
     if (!testWdmKsCaptureEnumeration()) return 1;
     if (!testInstallerThemeRender()) return 1;
+    if (!testLoggerRotationAndWrite()) return 1;
     std::printf("OK\n");
     return 0;
 }

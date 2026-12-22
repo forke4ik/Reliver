@@ -18,6 +18,8 @@
 #include <cmath>
 #include <vector>
 
+#include "ui/i18n.h"
+
 namespace reliver {
 
 // Строгий линейный индикатор буфера повтора (сохраняет имя класса для совместимости с движком телеметрии)
@@ -71,7 +73,7 @@ protected:
         p.drawText(QRect(curW + 2, 6, 110, 24), Qt::AlignLeft | Qt::AlignVCenter, maxText);
 
         // Правый тихий индикатор статуса
-        const QString stText = active_ ? "В памяти" : "Остановлен";
+        const QString stText = active_ ? i18n::tr("В памяти") : i18n::tr("Остановлен");
         QFont stFont = font();
         stFont.setPixelSize(11);
         stFont.setWeight(QFont::Medium);
@@ -309,9 +311,9 @@ protected:
 private:
     void updateText() {
         if (capturing_) {
-            setText("Нажмите клавиши...");
+            setText(i18n::tr("Нажмите клавиши..."));
         } else if (seq_.isEmpty()) {
-            setText("Не задано");
+            setText(i18n::tr("Не задано"));
         } else {
             QString pretty = seq_;
             pretty.replace("+", " + ");

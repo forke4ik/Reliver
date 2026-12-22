@@ -1,5 +1,6 @@
 #include "core/recorder_engine.h"
 #include "core/game_detector.h"
+#include "core/logger.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -149,6 +150,7 @@ bool RecorderEngine::startReplay(const AppSettings& settings, std::string* error
     {
         std::lock_guard lock(d3dMutex_);
         if (!dxgi_.init(settings.monitorIndex, settings.captureTarget)) {
+            logError("engine", "DXGI monitor capture init failed (monitor=" + std::to_string(settings.monitorIndex) + ")");
             if (error) *error = "Не удалось инициализировать DXGI захват монитора";
             return false;
         }
@@ -168,9 +170,13 @@ bool RecorderEngine::startReplay(const AppSettings& settings, std::string* error
 
         std::string verr;
         if (!videoEncoder_.open(vcfg, &verr)) {
+            logError("engine", "VideoEncoder::open failed: " + verr);
             if (error) *error = "Не удалось открыть видеокодировщик: " + verr;
             return false;
         }
+        logInfo("engine", "Replay started: " + videoEncoder_.name() + " " + std::to_string(capWidth_) + "x" +
+                              std::to_string(capHeight_) + "@" + std::to_string(settings.fps) + "fps " +
+                              std::to_string(settings.bitrateMbps) + "Mbps");
     }
 
     const int numTracks = 4;
@@ -186,6 +192,7 @@ bool RecorderEngine::startReplay(const AppSettings& settings, std::string* error
         acfg.trackIndex = t;
         std::string aerr;
         if (!enc->open(acfg, &aerr)) {
+            logError("engine", "AudioEncoder::open failed (track " + std::to_string(t + 1) + "): " + aerr);
             if (error) *error = "Не удалось открыть аудиокодировщик AAC: " + aerr;
             return false;
         }
@@ -308,6 +315,7 @@ bool RecorderEngine::saveReplay(int lastSeconds, std::string& outFilePath, std::
     const bool ok = saveReplayMp4(outFilePath, snap, vParCopy, vTbNum, vTbDen, filteredTracks, error);
     avcodec_parameters_free(&vParCopy);
     if (ok) {
+        logInfo("engine", "Saved replay MP4: " + outFilePath);
         // Сбрасываем буфер повтора и запрашиваем ключевой кадр, чтобы таймер начинался с 00:00
         // и следующий повтор не записывал повторно уже сохранённый фрагмент
         replayBuffer_.clear();
@@ -620,6 +628,11 @@ void RecorderEngine::encodeLoop() {
 
             if (!encodeOk || needReinitDxgi || !videoEncoder_.isOpen() || !hasFrame) {
                 ++consecutiveEncodeFailures;
+                if (consecutiveEncodeFailures == 1 || consecutiveEncodeFailures == 5) {
+                    logWarn("engine", "Capture/encoder recovery triggered (failures=" +
+                                          std::to_string(consecutiveEncodeFailures) +
+                                          ", reinitDxgi=" + std::to_string(needReinitDxgi ? 1 : 0) + ")");
+                }
                 // При сбросе видеокарты, переключении разрешения игры или ошибке кодера —
                 // СНАЧАЛА закрываем кодер (чтобы освободить ссылки AMF/NVENC на старый D3D11Device),
                 // и только затем пересоздаём DXGI и открываем кодер заново!

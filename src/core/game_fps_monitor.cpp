@@ -351,8 +351,10 @@ struct GameFpsMonitor::Impl {
         }
 
         etwActive.store(true);
-        etwThread = std::thread([this] {
-            ProcessTrace(&etwTraceHandle, 1, nullptr, nullptr);
+        const TRACEHANDLE traceHandleCopy = etwTraceHandle;
+        etwThread = std::thread([traceHandleCopy] {
+            TRACEHANDLE h = traceHandleCopy;
+            ProcessTrace(&h, 1, nullptr, nullptr);
         });
         return true;
     }

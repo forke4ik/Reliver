@@ -1,9 +1,11 @@
+#pragma code_page(65001)
+
 #define IDI_ICON1 101
 IDI_ICON1 ICON "reliver.ico"
 
 1 VERSIONINFO
-FILEVERSION     1,0,0,0
-PRODUCTVERSION  1,0,0,0
+FILEVERSION     1,1,0,0
+PRODUCTVERSION  1,1,0,0
 FILEOS          0x40004L
 FILETYPE        0x1L
 BEGIN
@@ -12,12 +14,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName",      "Reliver"
-            VALUE "FileDescription",  "Reliver — Instant Replay & Screen Recorder"
-            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "FileDescription",  "Reliver"
+            VALUE "FileVersion",      "1.1.0.0"
             VALUE "InternalName",     "reliver.exe"
             VALUE "OriginalFilename", "reliver.exe"
             VALUE "ProductName",      "Reliver"
-            VALUE "ProductVersion",   "1.0.0.0"
+            VALUE "ProductVersion",   "1.1.0.0"
         END
     END
     BLOCK "VarFileInfo"

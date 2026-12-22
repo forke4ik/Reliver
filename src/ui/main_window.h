@@ -36,6 +36,7 @@ public:
     ~MainWindow() override;
 
     bool shouldStartMinimized() const { return settings_.startMinimized; }
+    void switchPage(int index);
 
     // Служебная функция для проверки оформления: сохраняет PNG-снимки всех страниц (RELIVER_UI_SNAPSHOT=<папка>)
     void saveUiSnapshots(const QString& dir);
@@ -68,7 +69,6 @@ private:
     QWidget* buildPageQuality();
     QWidget* buildPageSettings();
 
-    void switchPage(int index);
     void toggleMaximizeWindow();
     Qt::Edges hitTestResizeEdges(const QPoint& localPos) const;
     void populateDevices();
@@ -193,6 +193,7 @@ private:
     HotkeyCaptureButton* hkMuteSysBtn_ = nullptr;
     HotkeyCaptureButton* hkToggleOverlayBtn_ = nullptr;
     ToggleSwitch* genAutostartToggle_ = nullptr;
+    QComboBox* genLanguageCombo_ = nullptr;
     ToggleSwitch* genMinToTrayToggle_ = nullptr;
     ToggleSwitch* genStartMinToggle_ = nullptr;
     ToggleSwitch* genMicaToggle_ = nullptr;

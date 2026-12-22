@@ -64,6 +64,7 @@ struct AppSettings {
 
     // 5. Общие настройки
     bool autostartWithWindows = false; // автозапуск при старте Windows (HKCU\...\Run)
+    std::string language = "auto";     // язык интерфейса: auto / ru / en / uk / de / es / zh
     bool minimizeToTray = true;
     bool startMinimized = false;
     bool soundNotifications = true;

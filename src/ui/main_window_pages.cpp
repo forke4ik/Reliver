@@ -1,7 +1,9 @@
 #include "ui/main_window.h"
+#include "ui/i18n.h"
 #include "ui/icons.h"
 #include "core/game_detector.h"
 #include "core/hardware_profile.h"
+#include "core/logger.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -592,7 +594,20 @@ QWidget* MainWindow::buildPageSettings() {
     auto* dirLay = new QVBoxLayout(dirCard);
     dirLay->setContentsMargins(20, 15, 20, 15);
     dirLay->setSpacing(11);
-    dirLay->addWidget(makeSectionTitle("Хранилище", dirCard));
+    auto* dirHead = new QHBoxLayout();
+    dirHead->addWidget(makeSectionTitle("Хранилище", dirCard));
+    dirHead->addStretch();
+    auto* openLogsBtn = new QPushButton("Открыть логи", dirCard);
+    openLogsBtn->setObjectName("GhostLinkBtn");
+    openLogsBtn->setCursor(Qt::PointingHandCursor);
+    connect(openLogsBtn, &QPushButton::clicked, this, [] {
+        const auto logDir = Logger::instance().logDirectory();
+        std::error_code ec;
+        std::filesystem::create_directories(logDir, ec);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdWString(logDir.wstring())));
+    });
+    dirHead->addWidget(openLogsBtn);
+    dirLay->addLayout(dirHead);
 
     auto* dirRow = new QHBoxLayout();
     dirRow->setSpacing(8);
@@ -647,6 +662,30 @@ QWidget* MainWindow::buildPageSettings() {
     sysLay->setContentsMargins(20, 15, 20, 15);
     sysLay->setSpacing(10);
     sysLay->addWidget(makeSectionTitle("Система и интерфейс", sysCard));
+
+    // Выбор языка интерфейса (6 языков + автоопределение Windows)
+    auto* langRow = new QHBoxLayout();
+    auto* langLbl = new QLabel("Язык интерфейса", sysCard);
+    langLbl->setStyleSheet("font-size: 12px; color: #DCE0E8;");
+    langRow->addWidget(langLbl, 1);
+    genLanguageCombo_ = new QComboBox(sysCard);
+    genLanguageCombo_->setMinimumWidth(156);
+    for (const auto& opt : i18n::kLanguageOptions) {
+        genLanguageCombo_->addItem(QString::fromUtf8(opt.nativeName), QString::fromUtf8(opt.code));
+    }
+    connect(genLanguageCombo_, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        if (!genLanguageCombo_ || idx < 0) return;
+        const std::string code = genLanguageCombo_->itemData(idx).toString().toStdString();
+        if (code == settings_.language) return;
+        settings_.language = code;
+        i18n::setLanguage(code);
+        saveSettingsFile();
+        quitting_ = true;
+        qApp->exit(7777);
+    });
+    langRow->addWidget(genLanguageCombo_);
+    sysLay->addLayout(langRow);
+    sysLay->addWidget(makeHairline(sysCard));
 
     auto addToggleLine = [&](const QString& text, ToggleSwitch*& swOut, bool defVal, bool withLine = true) {
         auto* r = new QHBoxLayout();
@@ -819,7 +858,7 @@ void MainWindow::switchPage(int index) {
         "Настройки",
     };
 
-    if (pageTitleLabel_) pageTitleLabel_->setText(kPageTitles[index]);
+    if (pageTitleLabel_) pageTitleLabel_->setText(i18n::tr(kPageTitles[index]));
 
     for (int i = 0; i < static_cast<int>(navButtons_.size()); ++i) {
         const bool active = (i == index);
@@ -1064,6 +1103,14 @@ void MainWindow::rebuildMixerCombo(int c) {
         }
     }
 
+    if (i18n::currentLang() != i18n::Lang::Ru) {
+        for (int i = 0; i < cb->count(); ++i) {
+            const QString t = cb->itemText(i);
+            const QString trT = i18n::translateText(t);
+            if (trT != t) cb->setItemText(i, trT);
+        }
+    }
+
     int idx = cb->findData(activeId);
     cb->setCurrentIndex(idx >= 0 ? idx : 0);
     cb->blockSignals(false);
@@ -1299,6 +1346,12 @@ void MainWindow::syncUiFromSettings() {
     refreshActionLabels();
     updateBufferEstimate();
 
+    if (genLanguageCombo_) {
+        const int langIdx = genLanguageCombo_->findData(QString::fromStdString(settings_.language));
+        genLanguageCombo_->blockSignals(true);
+        genLanguageCombo_->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
+        genLanguageCombo_->blockSignals(false);
+    }
     if (genAutostartToggle_) genAutostartToggle_->setChecked(settings_.autostartWithWindows);
     if (genMinToTrayToggle_) genMinToTrayToggle_->setChecked(settings_.minimizeToTray);
     if (genStartMinToggle_) genStartMinToggle_->setChecked(settings_.startMinimized);
@@ -1364,8 +1417,9 @@ void MainWindow::refreshActionLabels() {
     const QString hkShot = QString::fromStdString(settings_.hkScreenshot);
 
     if (homeSaveReplayBtn_) {
+        const QString lbl = i18n::tr("Сохранить повтор");
         homeSaveReplayBtn_->setText(
-            hkReplay.isEmpty() ? "  Сохранить повтор" : QString("  Сохранить повтор  ·  %1").arg(hkReplay));
+            hkReplay.isEmpty() ? ("  " + lbl) : QString("  %1  ·  %2").arg(lbl, hkReplay));
     }
     if (recordBtn_) {
         const bool isRec = engine_.isRecording();
@@ -1373,18 +1427,19 @@ void MainWindow::refreshActionLabels() {
             isRec ? UiIcon::Stop : UiIcon::Record,
             14,
             isRec ? QColor(255, 255, 255) : QColor(239, 68, 68)));
-        const QString baseTxt = isRec ? "Стоп" : "Запись";
+        const QString baseTxt = isRec ? i18n::tr("Стоп") : i18n::tr("Запись");
         recordBtn_->setText(hkRec.isEmpty() ? ("  " + baseTxt) : QString("  %1  ·  %2").arg(baseTxt, hkRec));
     }
     if (screenshotBtn_) {
+        const QString lbl = i18n::tr("Скриншот");
         screenshotBtn_->setText(
-            hkShot.isEmpty() ? "  Скриншот" : QString("  Скриншот  ·  %1").arg(hkShot));
+            hkShot.isEmpty() ? ("  " + lbl) : QString("  %1  ·  %2").arg(lbl, hkShot));
     }
 
     if (sidebarHintLabel_) {
         const QString hkOverlay = settings_.overlayEnabled
                                       ? QString::fromStdString(settings_.hkToggleOverlay)
-                                      : QString("Выкл");
+                                      : i18n::tr("Выкл");
         sidebarHintLabel_->setText(hkOverlay.isEmpty() ? "—" : hkOverlay);
     }
 }
@@ -2159,8 +2214,11 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 }
 
 void MainWindow::showStatusToast(const QString& message, bool isError) {
+    if (isError) {
+        logError("ui", message.toStdString());
+    }
     if (!statusBanner_) return;
-    statusBanner_->setText(message);
+    statusBanner_->setText(i18n::translateText(message));
     statusBanner_->setStyleSheet(
         isError
             ? "background-color: #291418; color: #FCA5A5; padding: 6px 22px; "
@@ -2174,12 +2232,13 @@ void MainWindow::showStatusToast(const QString& message, bool isError) {
 void MainWindow::showOverlay(OverlayNotification::Kind kind, const QString& title, const QString& subtitle) {
     if (!settings_.overlayNotifications) return;
     if (overlay_) {
-        overlay_->showOverlay(kind, title, subtitle);
+        overlay_->showOverlay(kind, i18n::translateText(title), i18n::translateText(subtitle));
     }
 }
 
 void MainWindow::loadSettingsFile() {
     settings_.autostartWithWindows = isWindowsAutostartEnabled();
+    i18n::setLanguage(settings_.language);
 
     const QString appDataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/Reliver";
     const QString appDataCfg = QDir(appDataDir).filePath("reliver_settings.json");
@@ -2300,6 +2359,8 @@ void MainWindow::loadSettingsFile() {
         o.value("hkToggleOverlay").toString(QString::fromStdString(settings_.hkToggleOverlay)).toStdString();
     settings_.minimizeToTray = o.value("minimizeToTray").toBool(settings_.minimizeToTray);
     settings_.startMinimized = o.value("startMinimized").toBool(settings_.startMinimized);
+    settings_.language = o.value("language").toString("auto").toStdString();
+    i18n::setLanguage(settings_.language);
     // Источник истины для автозапуска — реальное состояние в Windows (реестр Run + StartupApproved).
     // Не включаем автозапуск повторно из JSON, если пользователь отключил его в Windows или Диспетчере задач.
     settings_.autostartWithWindows = isWindowsAutostartEnabled();
@@ -2382,6 +2443,7 @@ void MainWindow::saveSettingsFile() const {
     o["hkMuteSys"] = QString::fromStdString(settings_.hkMuteSys);
     o["hkToggleOverlay"] = QString::fromStdString(settings_.hkToggleOverlay);
     o["autostartWithWindows"] = settings_.autostartWithWindows;
+    o["language"] = QString::fromStdString(settings_.language);
     o["minimizeToTray"] = settings_.minimizeToTray;
     o["startMinimized"] = settings_.startMinimized;
     o["micaBlur"] = settings_.micaBlur;

@@ -1,4 +1,5 @@
 #include "ui/main_window.h"
+#include "ui/i18n.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
 
@@ -444,9 +445,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         saveSettingsFile();
     });
 
-    const char* userProfile = getenv("USERPROFILE");
+    const QString userProfile = qEnvironmentVariable("USERPROFILE");
     settings_.outputDir =
-        (std::filesystem::path(userProfile ? userProfile : ".") / "Videos" / "reliver").string();
+        QDir::toNativeSeparators(QDir(userProfile.isEmpty() ? "." : userProfile).filePath("Videos/reliver"))
+            .toStdString();
     loadSettingsFile();
 
     // Восстанавливаем сохранённый размер главного окна (в пределах текущего экрана)
@@ -535,6 +537,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     engine_.updateLiveSettings(settings_);
     refreshGallery();
     syncGameOverlay();  // если счётчик FPS был закреплён на экране — сразу восстановим его на сохранённой позиции
+
+    // Применяем выбранную локализацию ко всему дереву виджетов, меню трея и оверлею
+    i18n::translateWidgetTree(this);
+    if (gameOverlay_) i18n::translateWidgetTree(gameOverlay_);
+    if (trayIcon_) {
+        trayIcon_->setToolTip(i18n::tr("Reliver — Мгновенный повтор"));
+        if (QMenu* tm = trayIcon_->contextMenu()) {
+            i18n::translateWidgetTree(tm);
+        }
+    }
 
     qApp->installEventFilter(this);
     qApp->installNativeEventFilter(this);

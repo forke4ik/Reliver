@@ -31,6 +31,10 @@ bool AudioEncoder::open(const AudioEncoderConfig& cfg, std::string* error) {
     }
 
     ctx_ = avcodec_alloc_context3(codec);
+    if (!ctx_) {
+        if (error) *error = "avcodec_alloc_context3(AAC) failed";
+        return false;
+    }
     ctx_->sample_fmt = AV_SAMPLE_FMT_FLTP;  // встроенный AAC-энкодер FFmpeg принимает planar float
     ctx_->sample_rate = cfg.sampleRate;
     ctx_->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
@@ -45,9 +49,15 @@ bool AudioEncoder::open(const AudioEncoderConfig& cfg, std::string* error) {
     }
 
     par_ = avcodec_parameters_alloc();
+    frame_ = av_frame_alloc();
+    pkt_ = av_packet_alloc();
+    if (!par_ || !frame_ || !pkt_) {
+        if (error) *error = "AAC buffer/packet allocation failed";
+        close();
+        return false;
+    }
     avcodec_parameters_from_context(par_, ctx_);
 
-    frame_ = av_frame_alloc();
     frame_->nb_samples = ctx_->frame_size > 0 ? ctx_->frame_size : kFrameSamples;
     frame_->format = ctx_->sample_fmt;
     frame_->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
@@ -56,8 +66,6 @@ bool AudioEncoder::open(const AudioEncoderConfig& cfg, std::string* error) {
         close();
         return false;
     }
-
-    pkt_ = av_packet_alloc();
     return true;
 }
 
